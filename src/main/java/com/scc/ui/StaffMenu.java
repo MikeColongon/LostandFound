@@ -25,15 +25,19 @@ public class StaffMenu {
             System.out.println("--------------------------------------");
             System.out.println("1. Report Lost / Found Item");
             System.out.println("2. View All Reported Items");
-            System.out.println("3. Logout");
-            System.out.print("Choose an option (1-3): ");
+            System.out.println("3. Update Item Status");
+            System.out.println("4. Delete Item");
+            System.out.println("5. Logout");
+            System.out.print("Choose an option (1-5): ");
 
             String choice = scanner.nextLine().trim();
 
             switch (choice) {
                 case "1" -> handleReportItem(staff);
                 case "2" -> handleViewItems();
-                case "3" -> {
+                case "3" -> handleUpdateItemStatus(staff);
+                case "4" -> handleDeleteItem(staff);
+                case "5" -> {
                     loggedIn = false;
                     activityLogDao.logAction(
                             staff.id(),
@@ -86,5 +90,50 @@ public class StaffMenu {
                     item.id(), item.itemName(), item.category(), item.description(), item.location(), item.status());
         }
         System.out.println("+-----+------------------+----------+----------------------+------------------+------------+");
+    }
+
+    private void handleUpdateItemStatus(User staff) {
+        handleViewItems();
+        System.out.print("Enter Item ID to update (or 0 to cancel): ");
+        int itemId;
+        try {
+            itemId = Integer.parseInt(scanner.nextLine().trim());
+        } catch (NumberFormatException e) {
+            System.out.println("-> [ERROR] Please enter a valid numeric ID.");
+            return;
+        }
+
+        if (itemId == 0) {
+            System.out.println("-> Operation cancelled.");
+            return;
+        }
+
+        System.out.print("Enter New Status (UNCLAIMED / CLAIMED / RETURNED): ");
+        String newStatus = scanner.nextLine().trim().toUpperCase();
+        if (!newStatus.equals("UNCLAIMED") && !newStatus.equals("CLAIMED") && !newStatus.equals("RETURNED")) {
+            System.out.println("-> [ERROR] Invalid status. Use UNCLAIMED, CLAIMED, or RETURNED.");
+            return;
+        }
+
+        itemDao.updateItemStatus(itemId, newStatus, staff.id(), staff.username());
+    }
+
+    private void handleDeleteItem(User staff) {
+        handleViewItems();
+        System.out.print("Enter Item ID to delete (or 0 to cancel): ");
+        int itemId;
+        try {
+            itemId = Integer.parseInt(scanner.nextLine().trim());
+        } catch (NumberFormatException e) {
+            System.out.println("-> [ERROR] Please enter a valid numeric ID.");
+            return;
+        }
+
+        if (itemId == 0) {
+            System.out.println("-> Operation cancelled.");
+            return;
+        }
+
+        itemDao.deleteItem(itemId, staff.id(), staff.username());
     }
 }
