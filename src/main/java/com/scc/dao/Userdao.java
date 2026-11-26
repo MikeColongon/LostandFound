@@ -45,9 +45,10 @@ public class Userdao {
 
 
     public boolean registerUser(String username, String password, String role) {
-
-        String sql = "INSERT INTO Users(username, password, roles, status) "
-                + "VALUES(?, ?, ?, 'PENDING')";
+        boolean isClaimant = "CLAIMANT".equalsIgnoreCase(role);
+        String sql = isClaimant
+                ? "INSERT INTO Users(username, password, roles, status) VALUES(?, ?, ?, 'APPROVED')"
+                : "INSERT INTO Users(username, password, roles, status) VALUES(?, ?, ?, 'PENDING')";
 
         try (Connection conn = databaseconnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -59,7 +60,11 @@ public class Userdao {
             int rowsInserted = pstmt.executeUpdate();
 
             if (rowsInserted > 0) {
-                System.out.println("-> Successful Registration! Waiting for Approval!");
+                if (isClaimant) {
+                    System.out.println("-> Successful Registration! Your Claimant account is ready to log in.");
+                } else {
+                    System.out.println("-> Successful Registration! Waiting for Approval!");
+                }
                 return true;
             }
 
@@ -80,7 +85,7 @@ public class Userdao {
         String status = null;
         boolean found = false;
 
-        // 1. Execute the query and close the connection first
+
         try (Connection conn = databaseconnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
