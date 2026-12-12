@@ -2,9 +2,10 @@ package com.scc.ui;
 
 import com.scc.dao.ActivityLogDao;
 import com.scc.dao.ItemDao;
+import com.scc.model.Claim;
 import com.scc.model.Item;
 import com.scc.model.User;
-import com.scc.model.Claim;
+
 import java.util.List;
 import java.util.Scanner;
 
@@ -54,6 +55,37 @@ public class StaffMenu {
         }
     }
 
+
+    private int readIntInput(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String input = scanner.nextLine().trim();
+            try {
+                return Integer.parseInt(input);
+            } catch (NumberFormatException e) {
+                System.out.println("-> [ERROR] Please enter a valid numeric ID.");
+            }
+        }
+    }
+
+    private Item findItemById(List<Item> items, int itemId) {
+        for (Item item : items) {
+            if (item.id() == itemId) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    private Claim findClaimById(List<Claim> claims, int claimId) {
+        for (Claim c : claims) {
+            if (c.id() == claimId) {
+                return c;
+            }
+        }
+        return null;
+    }
+
     private void printItemsTable(List<Item> items) {
         System.out.println("\n--- REPORTED LOST & FOUND ITEMS ---");
         System.out.println("+-----+------------------+----------+----------------------+------------------+------------+");
@@ -93,6 +125,7 @@ public class StaffMenu {
         }
     }
 
+
     private void handleAddItem(User staff) {
         while (true) {
             System.out.println("\n--- ADD LOST / FOUND ITEM ---");
@@ -129,6 +162,7 @@ public class StaffMenu {
         }
     }
 
+
     private boolean handleViewItems() {
         List<Item> items = itemDao.getAllItems();
         if (items.isEmpty()) {
@@ -141,6 +175,7 @@ public class StaffMenu {
         return true;
     }
 
+
     private void handleUpdateItem(User staff) {
         List<Item> items = itemDao.getAllItems();
         if (items.isEmpty()) {
@@ -151,33 +186,24 @@ public class StaffMenu {
 
         printItemsTable(items);
 
-        System.out.print("Enter Item ID to update (or 0 to cancel): ");
-        int itemId;
-        try {
-            itemId = Integer.parseInt(scanner.nextLine().trim());
-        } catch (NumberFormatException e) {
-            System.out.println("-> [ERROR] Please enter a valid numeric ID.");
-            return;
-        }
+        Item existingItem;
+        while (true) {
+            int inputId = readIntInput("Enter Item ID to update (or 0 to cancel): ");
 
-        if (itemId == 0) {
-            System.out.println("-> Operation cancelled.");
-            return;
-        }
-
-        Item existingItem = null;
-        for (Item item : items) {
-            if (item.id() == itemId) {
-                existingItem = item;
-                break;
+            if (inputId == 0) {
+                System.out.println("-> Operation cancelled.");
+                return;
             }
+
+            existingItem = findItemById(items, inputId);
+            if (existingItem == null) {
+                System.out.println("-> [ERROR] Item ID not found. Please enter again.");
+                continue;
+            }
+            break;
         }
 
-        if (existingItem == null) {
-            System.out.println("-> [ERROR] Item ID not found.");
-            return;
-        }
-
+        int itemId = existingItem.id();
         String currentStatus = existingItem.status();
 
         while (true) {
@@ -215,29 +241,43 @@ public class StaffMenu {
         }
     }
 
+
     private void handleDeleteItem(User staff) {
-        if (!handleViewItems()) {
+        List<Item> items = itemDao.getAllItems();
+        if (items.isEmpty()) {
+            System.out.println("\n--- REPORTED LOST & FOUND ITEMS ---");
+            System.out.println("-> No items on the list. Returning to Staff Menu...");
             return;
         }
 
-        System.out.print("Enter Item ID to delete (or 0 to cancel): ");
-        int itemId;
-        try {
-            itemId = Integer.parseInt(scanner.nextLine().trim());
-        } catch (NumberFormatException e) {
-            System.out.println("-> [ERROR] Please enter a valid numeric ID.");
-            return;
-        }
+        printItemsTable(items);
 
-        if (itemId == 0) {
-            System.out.println("-> Operation cancelled.");
-            return;
-        }
+        while (true) {
+            int itemId = readIntInput("Enter Item ID to delete (or 0 to cancel): ");
 
-        if (itemDao.deleteItem(itemId, staff.id(), staff.username())) {
-            System.out.println("-> [SUCCESS] Item deleted.");
+            if (itemId == 0) {
+                System.out.println("-> Operation cancelled.");
+                return;
+            }
+
+            Item item = findItemById(items, itemId);
+            if (item == null) {
+                System.out.println("-> [ERROR] Item ID not found. Please enter again.");
+                continue;
+            }
+
+            if ("CLAIMED".equalsIgnoreCase(item.status())) {
+                System.out.println("-> [ERROR] Item #" + itemId + " is already CLAIMED and cannot be deleted. Please enter another ID.");
+                continue;
+            }
+
+            if (itemDao.deleteItem(itemId, staff.id(), staff.username())) {
+                System.out.println("-> [SUCCESS] Item deleted.");
+            }
+            return;
         }
     }
+
 
     private void handleReviewClaims(User staff) {
         List<Claim> pendingClaims = itemDao.getPendingClaims();
@@ -249,7 +289,7 @@ public class StaffMenu {
 
         System.out.println("+----------+---------+--------------------+---------------+----------------------+--------------------------+");
         System.out.printf("| %-8s | %-7s | %-18s | %-13s | %-20s | %-24s |\n",
-                "Claim ID", "Item ID", "Claimant Name", "Contact", "Address", "Proof");
+                "Claim ID", "Item ID", "Claimant Name", "Contact", "Address", "Description of Ownership");
         System.out.println("+----------+---------+--------------------+---------------+----------------------+--------------------------+");
         for (Claim c : pendingClaims) {
             System.out.printf("| %-8d | %-7d | %-18s | %-13s | %-20s | %-24s |\n",
@@ -257,40 +297,49 @@ public class StaffMenu {
         }
         System.out.println("+----------+---------+--------------------+---------------+----------------------+--------------------------+");
 
-        System.out.print("Enter Claim ID to review (or 0 to cancel): ");
         int claimId;
-        try {
-            claimId = Integer.parseInt(scanner.nextLine().trim());
-        } catch (NumberFormatException e) {
-            System.out.println("-> [ERROR] Please enter a valid numeric Claim ID.");
-            return;
+        while (true) {
+            claimId = readIntInput("Enter Claim ID to review (or 0 to cancel): ");
+
+            if (claimId == 0) {
+                System.out.println("-> Review cancelled.");
+                return;
+            }
+
+            if (findClaimById(pendingClaims, claimId) == null) {
+                System.out.println("-> [ERROR] Claim ID not found. Please enter again.");
+                continue;
+            }
+            break;
         }
 
-        if (claimId == 0) {
-            System.out.println("-> Review cancelled.");
-            return;
-        }
+        while (true) {
+            System.out.println("\n--- REVIEW CLAIM #" + claimId + " ---");
+            System.out.println("1. Approve Claim (marks item as CLAIMED)");
+            System.out.println("2. Reject Claim");
+            System.out.println("3. Cancel");
+            System.out.print("Choose an action (1-3): ");
+            String decision = scanner.nextLine().trim();
 
-        System.out.println("1. Approve Claim (marks item as CLAIMED)");
-        System.out.println("2. Reject Claim");
-        System.out.println("3. Cancel");
-        System.out.print("Choose an action (1-3): ");
-        String decision = scanner.nextLine().trim();
-
-        switch (decision) {
-            case "1" -> {
-                if (itemDao.approveClaim(claimId, staff.id(), staff.username())) {
-                    System.out.println("-> [SUCCESS] Claim #" + claimId + " approved and item marked CLAIMED.");
+            switch (decision) {
+                case "1" -> {
+                    if (itemDao.approveClaim(claimId, staff.id(), staff.username())) {
+                        System.out.println("-> [SUCCESS] Claim #" + claimId + " approved and item marked CLAIMED.");
+                    }
+                    return;
                 }
-            }
-            case "2" -> {
-                if (itemDao.rejectClaim(claimId, staff.id(), staff.username())) {
-                    System.out.println("-> [SUCCESS] Claim #" + claimId + " rejected.");
+                case "2" -> {
+                    if (itemDao.rejectClaim(claimId, staff.id(), staff.username())) {
+                        System.out.println("-> [SUCCESS] Claim #" + claimId + " rejected.");
+                    }
+                    return;
                 }
+                case "3" -> {
+                    System.out.println("-> Review cancelled.");
+                    return;
+                }
+                default -> System.out.println("-> [ERROR] Invalid option. Please enter 1, 2, or 3.");
             }
-            case "3" -> System.out.println("-> Review cancelled.");
-            default -> System.out.println("-> [ERROR] Invalid option.");
         }
     }
-
 }

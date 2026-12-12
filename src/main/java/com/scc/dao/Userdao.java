@@ -114,7 +114,7 @@ public class Userdao {
             return null;
         }
 
-        // 2. Database connection is now closed, so writing the log won't lock the file!
+
         if (found) {
             activityLogDao.logAction(id, uname, "Authentication",
                     "User " + uname + " (ID: " + id + ") logged in.");
@@ -233,7 +233,6 @@ public class Userdao {
         return false;
     }
 
-    // Admin adding a user directly (automatically APPROVED)
     public boolean adminAddUser(String username, String password, String role) {
         String sql = "INSERT INTO Users(username, password, roles, status) VALUES(?, ?, ?, 'APPROVED')";
         boolean success = false;
@@ -252,7 +251,6 @@ public class Userdao {
                 System.out.println("-> User added successfully!");
                 success = true;
 
-                // Get the generated user ID for logging
                 try (ResultSet generatedKeys = pstmt.getGeneratedKeys()) {
                     if (generatedKeys.next()) {
                         newUserId = generatedKeys.getInt(1);
@@ -264,7 +262,6 @@ public class Userdao {
             System.err.println("Failed to add user: " + e.getMessage());
         }
 
-        // Log the account management action after connection is closed
         if (success) {
             activityLogDao.logAction(newUserId > 0 ? newUserId : 0, "Admin", "Account Management",
                     "Admin created new user: " + username + " with role " + role.toUpperCase());
